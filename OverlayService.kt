@@ -14,7 +14,6 @@ import android.view.WindowManager
 class OverlayService : Service() {
 
     companion object {
-
         @Volatile
         private var instance: OverlayService? = null
 
@@ -28,19 +27,25 @@ class OverlayService : Service() {
             svc.view?.post {
                 val v = svc.view ?: return@post
 
-                v.setDetections(list, screenW, screenH)
-
                 val prefs = svc.getSharedPreferences(
                     "settings",
                     Context.MODE_PRIVATE
                 )
+
+                if (!prefs.getBoolean("espEnabled", false)) {
+                    v.setDetections(emptyList(), screenW, screenH)
+                    return@post
+                }
+
+                v.setDetections(list, screenW, screenH)
 
                 if (
                     prefs.getBoolean("aimEnabled", false) &&
                     AimAccessibilityService.instance != null
                 ) {
                     val fov = prefs.getInt("fov", 300).toFloat()
-                    val detection = v.closestDetection() ?: return@post
+                    val detection = v.closestDetection()
+                        ?: return@post
 
                     val r = v.screenRect(detection)
                     val cx = r.centerX()
@@ -52,7 +57,7 @@ class OverlayService : Service() {
                     val dist = kotlin.math.sqrt(dx * dx + dy * dy)
 
                     if (dist <= fov) {
-                        AimAccessibilityService.aimAt(cx, cy)
+                        AimAccessibilityService.swipeTo(cx, cy)
                     }
                 }
             }
@@ -114,14 +119,11 @@ class OverlayService : Service() {
         instance = null
 
         try {
-            view?.let {
-                wm.removeView(it)
-            }
+            view?.let { wm.removeView(it) }
         } catch (_: Throwable) {
         }
 
         view = null
-
         super.onDestroy()
     }
 }
